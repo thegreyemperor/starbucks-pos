@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>StarPOS — Prototype</title>
+<style>
+  :root{
+    --left-w: 260px;
+    --right-w: 360px;
+    --bottom-h: 68px;
+    --accent: #00704A; /* Starbucks-like */
+    --muted: #6c6f73;
+    --bg: #f6f7f8;
+    --card-radius: 8px;
+    --gap: 14px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:var(--bg);color:#111}
+  /* Layout */
+  .app {
+    display: grid;
+    grid-template-columns: var(--left-w) 1fr var(--right-w);
+    grid-template-rows: 1fr var(--bottom-h);
+    height:100vh;
+    gap: 12px;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+
+  /* Left primary nav column (categories + sub-menu area) */
+  .left-col {
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    background:#fff;
+    padding:12px;
+    border-radius:12px;
+    box-shadow:0 6px 18px rgba(17,17,17,0.06);
+    overflow:auto;
+  }
+
+  .category-tabs {
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .category-btn {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px;
+    border-radius:8px;
+    cursor:pointer;
+    user-select:none;
+    border:1px solid transparent;
+  }
+  .category-btn.active { background: linear-gradient(90deg, rgba(0,112,74,0.06), rgba(0,112,74,0.03)); border-color: rgba(0,112,74,0.12); box-shadow:0 1px 0 rgba(0,0,0,0.02) inset; }
+  .category-btn .dot { width:10px;height:10px;border-radius:50%;background:var(--accent)}
+
+  .sub-menu {
+    margin-top:6px;
+    border-top:1px dashed #eee;
+    padding-top:10px;
+  }
+  .item-tabs {
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .item-tab-btn {
+    padding:8px 10px;
+    border-radius:6px;
+    cursor:pointer;
+    font-size:14px;
+    color:var(--muted);
+    border:1px solid transparent;
+  }
+  .item-tab-btn.active { background:#f3f7f4; color:var(--accent); border-color: rgba(0,112,74,0.08); font-weight:600; }
+
+  /* Center: items grid and header */
+  .center-col {
+    background:transparent;
+    padding:0;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    overflow:hidden;
+  }
+  .top-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .center-panel {
+    background:#fff;
+    padding:14px;
+    border-radius:12px;
+    height:calc(100% - 76px);
+    overflow:auto;
+    box-shadow:0 6px 18px rgba(17,17,17,0.06);
+  }
+
+  .items-grid {
+    display:grid;
+    grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+    gap:14px;
+  }
+
+  /* Item card: full-bleed image with overlay */
+  .item-card {
+    position:relative;
+    border-radius:10px;
+    overflow:hidden;
+    cursor:pointer;
+    min-height:140px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    box-shadow: 0 4px 10px rgba(12,12,12,0.06);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .item-card:hover{ transform: translateY(-4px); box-shadow: 0 12px 30px rgba(12,12,12,0.08); }
+  .item-card .media {
+    position:absolute; inset:0; background-size:cover; background-position:center;
+    filter: contrast(0.95) saturate(0.95);
+    z-index:0;
+  }
+  .item-card .overlay {
+    position:relative; z-index:2;
+    padding:12px;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.28));
+    color:#fff;
+  }
+  .item-card .meta { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .item-card h4 { margin:0;font-size:16px;line-height:1.05;font-weight:700; }
+  .item-card p { margin:0;font-size:12px;opacity:0.9 }
+
+  /* Right order pane */
+  .right-col {
+    background:#fff;
+    padding:12px;
+    border-radius:12px;
+    box-shadow:0 6px 18px rgba(17,17,17,0.06);
+    overflow:auto;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .order-header {display:flex;justify-content:space-between;align-items:center}
+  .order-list { display:flex; flex-direction:column; gap:10px; overflow:auto; padding-right:6px; }
+  .order-item {
+    display:flex; align-items:center; gap:10px;
+    border-radius:8px; padding:8px; background:#fbfcfc; border:1px solid #f0f0f0;
+    cursor:pointer;
+  }
+  .order-item.selected{outline:2px solid rgba(0,112,74,0.08); background: linear-gradient(90deg, #fff,#fbfffb);}
+
+  .order-item .title { flex:1; font-weight:600; font-size:14px; }
+  .order-item .qty { font-size:13px; color:var(--muted); min-width:26px; text-align:center;}
+  .order-item .actions { display:flex; gap:6px; }
+  .btn-icon {
+    border:0; background:#fff; padding:6px; border-radius:6px; cursor:pointer; box-shadow:0 1px 0 rgba(0,0,0,0.03);
+  }
+  .btn-ghost { background:transparent; border:1px solid #eee; padding:8px 10px; border-radius:8px; cursor:pointer; }
+
+  /* Customization area under order list */
+  .customizer {
+    border-top:1px dashed #eee; padding-top:8px;
+  }
+  .customizer label { display:block; font-size:13px; margin-bottom:6px; color:var(--muted); }
+  .customizer select, .customizer input[type="text"] {
+    width:100%; padding:8px; border-radius:8px; border:1px solid #e6e6e6; margin-bottom:8px; box-sizing:border-box;
+  }
+  .customizer .save-row { display:flex; gap:8px; justify-content:flex-end; margin-top:6px; }
+
+  /* Bottom secondary nav */
+  .bottom-bar {
+    grid-column: 1 / span 3;
+    background:#fff;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:10px 14px;
+    box-shadow:0 8px 20px rgba(17,17,17,0.06);
+  }
+  .secondary-tabs { display:flex; gap:8px; }
+  .sec-tab { padding:8px 12px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+  .sec-tab.active{ background: linear-gradient(90deg, rgba(0,112,74,0.06), rgba(0,112,74,0.02)); border-color: rgba(0,112,74,0.08); color:var(--accent); font-weight:700; }
+
+  /* responsiveness */
+  @media (max-width:1000px){
+    .app{ grid-template-columns: 72px 1fr; grid-template-rows: 1fr var(--bottom-h); grid-template-areas: "left center" "left center"; }
+    .right-col { display:none; }
+    .left-col { width:72px; min-width:72px; padding:8px; }
+    .category-btn span.full { display:none; }
+    .sub-menu { display:none; } /* simplify for small screens */
+  }
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- LEFT: Categories + sub menu -->
+    <div class="left-col" id="leftCol" aria-label="Primary Navigation">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong>StarPOS</strong>
+        <small style="color:var(--muted)">Demo</small>
+      </div>
+
+      <div class="category-tabs" id="categoryTabs" role="tablist" aria-orientation="vertical"></div>
+
+      <div class="sub-menu" id="subMenu">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Item Tabs</div>
+        <div class="item-tabs" id="itemTabs"></div>
+      </div>
+    </div>
+
+    <!-- CENTER: Items -->
+    <div class="center-col">
+      <div class="top-bar" style="padding:0 6px 0 6px">
+        <div>
+          <h3 id="centerTitle" style="margin:0">Drink — Coffee</h3>
+          <div style="font-size:12px;color:var(--muted)">Tap an item to add to the order</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="font-size:13px;color:var(--muted)">Order total:</div>
+          <div id="orderTotal" style="font-weight:700;font-size:18px">$0.00</div>
+        </div>
+      </div>
+
+      <div class="center-panel" id="centerPanel">
+        <div class="items-grid" id="itemsGrid" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Order Pane -->
+    <div class="right-col" id="rightCol" aria-label="Order Pane">
+      <div class="order-header">
+        <div>
+          <h4 style="margin:0">Order</h4>
+          <div style="font-size:12px;color:var(--muted)">Tap an item to customize</div>
+        </div>
+        <div>
+          <button id="clearBtn" class="btn-ghost" title="Clear order">Clear</button>
+        </div>
+      </div>
+
+      <div class="order-list" id="orderList" role="list"></div>
+
+      <div class="customizer" id="customizer" aria-hidden="true">
+        <div id="customizerInner" style="display:none">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px">Customize Item</div>
+          <label>Size</label>
+          <select id="optSize">
+            <option value="Tall">Tall</option>
+            <option value="Grande">Grande</option>
+            <option value="Venti">Venti</option>
+          </select>
+
+          <label>Milk</label>
+          <select id="optMilk">
+            <option value="Whole">Whole</option>
+            <option value="2%">2%</option>
+            <option value="Oat">Oat</option>
+            <option value="Almond">Almond</option>
+          </select>
+
+          <label>Temperature / Notes</label>
+          <input type="text" id="optNote" placeholder="e.g., extra hot, no foam" />
+
+          <div class="save-row">
+            <button id="saveCustom" class="btn-ghost">Save</button>
+            <button id="cancelCustom" class="btn-ghost">Cancel</button>
+          </div>
+        </div>
+        <div id="noSelection" style="color:var(--muted);font-size:13px">No item selected</div>
+      </div>
+    </div>
+
+    <!-- Bottom secondary nav -->
+    <div class="bottom-bar" id="bottomBar">
+      <div class="secondary-tabs" id="secondaryTabs">
+        <div class="sec-tab active">Drive-Thru</div>
+        <div class="sec-tab">In-Store</div>
+        <div class="sec-tab">Mobile Order</div>
+        <div class="sec-tab">Pickup</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="discountBtn" class="btn-ghost">Apply Discount</button>
+        <button id="payBtn" class="btn-ghost" style="background:var(--accent); color:#fff; border:0; padding:10px 14px; border-radius:8px">Checkout</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  Data model - expand as needed.
+  You mentioned Drink.Category has Coffee, Tea, Espresso, Frappuccino, Refreshers.
+  Food and Ready were left blank in your description — I've included sensible sample tabs and demo items so the UI functions.
+*/
+const DATA = {
+  categories: [
+    {
+      id: 'drink', label: 'Drink',
+      itemTabs: [
+        { id:'coffee', label:'Coffee', items: [
+          { id:'c1', name:'Pike Place Roast', price:2.85, image:gradient('#9e6','brown') },
+          { id:'c2', name:'Caffè Americano', price:3.25, image:gradient('#b2f','rgba(0,0,0,0.6)') },
+          { id:'c3', name:'Cold Brew', price:3.75, image:gradient('#8df','rgba(0,0,0,0.4)') },
+        ]},
+        { id:'tea', label:'Tea', items: [
+          { id:'t1', name:'Chai Tea Latte', price:3.45, image:gradient('#f6d','#5b3') },
+          { id:'t2', name:'Matcha Latte', price:4.25, image:gradient('#7fbd','rgba(0,0,0,0.3)') },
+        ]},
+        { id:'espresso', label:'Espresso', items: [
+          { id:'e1', name:'Single Espresso', price:2.15, image:gradient('#9e6','#471')},
+          { id:'e2', name:'Latte', price:3.95, image:gradient('#ffd','#5a5')},
+        ]},
+        { id:'frappuccino', label:'Frappuccino', items:[
+          { id:'f1', name:'Mocha Frapp', price:4.75, image:gradient('#6bd','#000')},
+          { id:'f2', name:'Caramel Frapp', price:4.95, image:gradient('#fdb','#201')},
+        ]},
+        { id:'refreshers', label:'Refreshers', items:[
+          { id:'r1', name:'Strawberry Acai', price:3.65, image:gradient('#f85','#a1a')},
+          { id:'r2', name:'Mango Dragon', price:3.65, image:gradient('#ffb','#a22')},
+        ]}
+      ]
+    },
+    {
+      id: 'food', label: 'Food',
+      itemTabs: [
+        { id:'sandwich', label:'Sandwich', items:[
+          { id:'s1', name:'Turkey & Swiss', price:5.95, image:gradient('#f0e','#603')},
+          { id:'s2', name:'Ham & Cheddar', price:5.45, image:gradient('#ffc','#330')},
+        ]},
+        { id:'baked', label:'Bakery', items:[
+          { id:'b1', name:'Blueberry Muffin', price:2.95, image:gradient('#bbf','#224')},
+          { id:'b2', name:'Croissant', price:2.75, image:gradient('#ffd','#552')},
+        ]},
+      ]
+    },
+    {
+      id: 'ready', label: 'Ready',
+      itemTabs: [
+        { id:'bottled', label:'Bottled', items:[
+          { id:'bt1', name:'Bottled Water', price:1.95, image:gradient('#bdf','#012')},
+          { id:'bt2', name:'Bottled Juice', price:2.95, image:gradient('#fda','#420')},
+        ]},
+        { id:'prepack', label:'Prepack', items:[
+          { id:'p1', name:'Protein Box', price:6.95, image:gradient('#def','#024')},
+        ]},
+      ]
+    }
+  ]
+};
+
+// Simple gradient placeholder generator for demo (returns a CSS gradient string)
+function gradient(a,b){
+  // return CSS background property string
+  return `linear-gradient(135deg, ${a}, ${b})`;
+}
+
+/* App State */
+let state = {
+  activeCategoryId: DATA.categories[0].id,
+  activeItemTabId: DATA.categories[0].itemTabs[0].id,
+  order: [], // array of order items
+  selectedOrderId: null
+};
+
+/* Utilities */
+function byId(id){ return document.getElementById(id); }
+function money(n){ return '$' + n.toFixed(2); }
+function uid(prefix='id'){ return prefix + Math.random().toString(36).slice(2,9); }
+
+/* Rendering functions */
+function renderCategories(){
+  const el = byId('categoryTabs');
+  el.innerHTML = '';
+  DATA.categories.forEach(cat=>{
+    const btn = document.createElement('button');
+    btn.className = 'category-btn';
+    if(cat.id === state.activeCategoryId) btn.classList.add('active');
+    btn.setAttribute('role','tab');
+    btn.innerHTML = `<div class="dot" aria-hidden="true"></div><span class="full" style="font-weight:600">${cat.label}</span>`;
+    btn.onclick = ()=>{
+      state.activeCategoryId = cat.id;
+      // default to first item tab of that category if exists
+      const c = DATA.categories.find(cc=>cc.id===cat.id);
+      if(c && c.itemTabs && c.itemTabs.length) state.activeItemTabId = c.itemTabs[0].id;
+      renderAll();
+    };
+    el.appendChild(btn);
+  });
+}
+
+function renderItemTabs(){
+  const el = byId('itemTabs');
+  el.innerHTML = '';
+  const cat = DATA.categories.find(c=>c.id === state.activeCategoryId);
+  if(!cat) return;
+  cat.itemTabs.forEach(tab=>{
+    const tbtn = document.createElement('button');
+    tbtn.className = 'item-tab-btn';
+    if(tab.id === state.activeItemTabId) tbtn.classList.add('active');
+    tbtn.textContent = tab.label;
+    tbtn.onclick = ()=>{ state.activeItemTabId = tab.id; renderAll(); };
+    el.appendChild(tbtn);
+  });
+  // update center title
+  const centerTitle = byId('centerTitle');
+  const tab = cat.itemTabs.find(t=>t.id===state.activeItemTabId);
+  centerTitle.textContent = `${cat.label} — ${tab ? tab.label : ''}`;
+}
+
+function renderItems(){
+  const grid = byId('itemsGrid');
+  grid.innerHTML = '';
+  const cat = DATA.categories.find(c=>c.id === state.activeCategoryId);
+  if(!cat) return;
+  const tab = cat.itemTabs.find(t=>t.id===state.activeItemTabId);
+  const items = (tab && tab.items) ? tab.items : [];
+  items.forEach(it=>{
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.setAttribute('role','button');
+    card.setAttribute('aria-label', it.name + ' ' + money(it.price));
+    card.innerHTML = `<div class="media" style="background:${it.image}"></div>
+      <div class="overlay">
+        <div class="meta">
+          <div>
+            <h4>${it.name}</h4>
+            <p>${money(it.price)}</p>
+          </div>
+          <div style="align-self:flex-end"><small style="background:rgba(255,255,255,0.12);padding:6px;border-radius:6px">${tab.label}</small></div>
+        </div>
+      </div>`;
+    card.onclick = ()=> addToOrder(it);
+    grid.appendChild(card);
+  });
+}
+
+/* Order handling */
+function addToOrder(item){
+  // clone item data and add customization defaults
+  const orderItem = {
+    uid: uid('order_'),
+    baseId: item.id,
+    name: item.name,
+    price: item.price,
+    qty: 1,
+    size: 'Grande',
+    milk: 'Whole',
+    note: '',
+  };
+  state.order.push(orderItem);
+  // auto-select newly added item
+  state.selectedOrderId = orderItem.uid;
+  renderOrder();
+  renderItems();
+  updateTotal();
+}
+
+function renderOrder(){
+  const list = byId('orderList');
+  list.innerHTML = '';
+  state.order.forEach(o=>{
+    const row = document.createElement('div');
+    row.className = 'order-item';
+    if(o.uid === state.selectedOrderId) row.classList.add('selected');
+    row.onclick = ()=> { state.selectedOrderId = o.uid; renderOrder(); renderCustomizer(); };
+    row.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center;min-width:0">
+        <div style="width:6px;height:36px;background:linear-gradient(180deg, #fff, #eee);border-radius:4px;"></div>
+        <div style="min-width:0">
+          <div class="title">${o.name}</div>
+          <div style="font-size:12px;color:var(--muted)">${o.size} • ${o.milk} ${o.note ? '• ' + o.note : ''}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="qty">${o.qty}</div>
+        <div style="font-weight:700">${money(o.price*o.qty)}</div>
+        <div class="actions">
+          <button class="btn-icon" title="Duplicate" onclick="event.stopPropagation(); duplicateOrder('${o.uid}')">⎘</button>
+          <button class="btn-icon" title="Delete" onclick="event.stopPropagation(); deleteOrder('${o.uid}')">✕</button>
+        </div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  // if nothing selected, hide customizer
+  renderCustomizer();
+  updateTotal();
+}
+
+function deleteOrder(uid){
+  state.order = state.order.filter(o=>o.uid !== uid);
+  if(state.selectedOrderId === uid) state.selectedOrderId = null;
+  renderOrder();
+}
+
+function duplicateOrder(uid){
+  const original = state.order.find(o=>o.uid===uid);
+  if(!original) return;
+  const copy = {...original, uid: uid + '_dup' + Math.random().toString(36).slice(2,6)};
+  state.order.push(copy);
+  state.selectedOrderId = copy.uid;
+  renderOrder();
+}
+
+/* Customizer */
+function renderCustomizer(){
+  const customizer = byId('customizer');
+  const inner = byId('customizerInner');
+  const noSel = byId('noSelection');
+  const sel = state.order.find(o=>o.uid === state.selectedOrderId);
+  if(sel){
+    customizer.setAttribute('aria-hidden','false');
+    inner.style.display = 'block';
+    noSel.style.display = 'none';
+    // populate fields
+    byId('optSize').value = sel.size || 'Grande';
+    byId('optMilk').value = sel.milk || 'Whole';
+    byId('optNote').value = sel.note || '';
+  }else{
+    customizer.setAttribute('aria-hidden','true');
+    inner.style.display = 'none';
+    noSel.style.display = 'block';
+  }
+}
+
+/* Save customization */
+byId('saveCustom').addEventListener('click', ()=>{
+  const sel = state.order.find(o=>o.uid===state.selectedOrderId);
+  if(!sel) return;
+  sel.size = byId('optSize').value;
+  sel.milk = byId('optMilk').value;
+  sel.note = byId('optNote').value.trim();
+  renderOrder();
+});
+
+byId('cancelCustom').addEventListener('click', ()=>{
+  // deselect without saving
+  state.selectedOrderId = null;
+  renderOrder();
+});
+
+/* Utilities */
+function updateTotal(){
+  const total = state.order.reduce((s,o)=> s + (o.price * o.qty), 0);
+  byId('orderTotal').textContent = money(total);
+}
+
+/* Clear order */
+byId('clearBtn').addEventListener('click', ()=>{
+  if(!confirm('Clear the entire order?')) return;
+  state.order = [];
+  state.selectedOrderId = null;
+  renderOrder();
+});
+
+/* Checkout / other actions - demo only */
+byId('payBtn').addEventListener('click', ()=>{
+  if(state.order.length === 0){ alert('Order is empty'); return; }
+  const total = state.order.reduce((s,o)=> s + (o.price * o.qty), 0);
+  alert('Checking out — total: ' + money(total) + ' (demo)');
+});
+
+/* initial render */
+function renderAll(){
+  renderCategories();
+  renderItemTabs();
+  renderItems();
+  renderOrder();
+}
+renderAll();
+
+/* Expose small API to window for inline onclick handlers */
+window.deleteOrder = deleteOrder;
+window.duplicateOrder = duplicateOrder;
+
+</script>
+</body>
+</html>
